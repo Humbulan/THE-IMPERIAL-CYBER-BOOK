@@ -25,11 +25,6 @@
       "project_name": "Water Reticulation – Dzanani",
       "risk_level": "critical",
       "status": "cancelled"
-    },
-    {
-      "project_name": "Test Project Pipeline",
-      "risk_level": "high",
-      "status": "delayed"
     }
   ],
   "tenders": [
