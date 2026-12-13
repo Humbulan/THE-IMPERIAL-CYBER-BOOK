@@ -2,9 +2,7 @@
 import os, subprocess
 from datetime import datetime
 
-# Hardcoded to your number
 MY_PHONE = "27794658481"
-
 SOCK = os.path.expanduser('~/mysql_run/mysql.sock')
 os.environ['MYSQL_PWD'] = 'RootStrongPass123!'
 
@@ -27,13 +25,16 @@ def main():
 
     wa_script = os.path.expanduser('~/imperial-whatsapp.sh')
     if os.path.exists(wa_script):
-        result = subprocess.run(['bash', wa_script, 'send', MY_PHONE], input=msg, text=True, capture_output=True)
+        # Execute the script directly, not via bash
+        result = subprocess.run([wa_script, 'send', MY_PHONE], input=msg, text=True, capture_output=True)
         if result.returncode == 0:
             for num, _, _ in new_rows:
                 query(f"INSERT IGNORE INTO tender_alerts_log (tender_number, alert_channel) VALUES ('{num}', 'whatsapp');")
-            print(f"✅ Sent and logged {len(new_rows)} WhatsApp alerts via local bridge.")
+            print(f"✅ Sent and logged {len(new_rows)} WhatsApp alerts.")
         else:
-            print(f"❌ Failed to send. Error: {result.stderr}")
+            print(f"❌ Failed to send. Return code: {result.returncode}")
+            print(f"STDOUT: {result.stdout}")
+            print(f"STDERR: {result.stderr}")
     else:
         print("❌ Could not find ~/imperial-whatsapp.sh")
 
