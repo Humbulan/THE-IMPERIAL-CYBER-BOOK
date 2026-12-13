@@ -25,8 +25,8 @@ def main():
 
     wa_script = os.path.expanduser('~/imperial-whatsapp.sh')
     if os.path.exists(wa_script):
-        # Execute the script directly, not via bash
-        result = subprocess.run([wa_script, 'send', MY_PHONE], input=msg, text=True, capture_output=True)
+        # Pass the message as an argument instead of stdin
+        result = subprocess.run([wa_script, 'send', MY_PHONE, msg], capture_output=True, text=True)
         if result.returncode == 0:
             for num, _, _ in new_rows:
                 query(f"INSERT IGNORE INTO tender_alerts_log (tender_number, alert_channel) VALUES ('{num}', 'whatsapp');")
