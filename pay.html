@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Imperial Nexus — Subscribe</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<style>body{background:#0d1117;color:#e6edf3;font-family:Inter,sans-serif}.plan{background:#161b22;border:1px solid #30363d;border-radius:14px;padding:24px;transition:.2s}.plan:hover{border-color:#3fb950;transform:translateY(-4px)}.btn{display:block;text-align:center;padding:12px;border-radius:10px;font-weight:600;text-decoration:none;margin-top:14px}</style>
+</head>
+<body class="min-h-screen py-10 px-4">
+<div class="max-w-6xl mx-auto">
+  <a href="index.html" class="text-sm text-gray-400 hover:text-green-400">← Back to Cyber Book</a>
+  <div class="text-center mt-6 mb-10">
+    <h1 class="text-3xl sm:text-4xl font-bold">Imperial Nexus Subscriptions</h1>
+    <p class="text-gray-400 mt-2">Real-time tender intelligence for Vhembe & Limpopo operators.</p>
+  </div>
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div class="plan">
+      <div class="text-xs font-bold text-green-400 uppercase">Starter</div>
+      <div class="text-3xl font-bold mt-2">R299<span class="text-sm text-gray-400">/mo</span></div>
+      <ul class="text-sm text-gray-400 mt-4 space-y-1"><li>✓ Weekly tender digest</li><li>✓ WhatsApp alerts (7 days)</li><li>✓ Email support</li></ul>
+      <a href="https://sandbox.payfast.co.za/eng/process?merchant_id=10000100&merchant_key=46f0cd694581a&amount=299.00&item_name=Starter+Plan&return_url=https://humbu.dpdns.org/pay.html%3Fstatus=success&cancel_url=https://humbu.dpdns.org/pay.html%3Fstatus=cancel" class="btn bg-emerald-600 hover:bg-emerald-500 text-white">Pay R299 →</a>
+    </div>
+    <div class="plan" style="border-color:#3fb950">
+      <div class="text-xs font-bold text-green-400 uppercase">Pro ⭐ Most Popular</div>
+      <div class="text-3xl font-bold mt-2">R999<span class="text-sm text-gray-400">/mo</span></div>
+      <ul class="text-sm text-gray-400 mt-4 space-y-1"><li>✓ All Starter features</li><li>✓ Daily PDF tender pack</li><li>✓ Priority WhatsApp alerts (24h)</li></ul>
+      <a href="https://sandbox.payfast.co.za/eng/process?merchant_id=10000100&merchant_key=46f0cd694581a&amount=999.00&item_name=Pro+Plan&return_url=https://humbu.dpdns.org/pay.html%3Fstatus=success&cancel_url=https://humbu.dpdns.org/pay.html%3Fstatus=cancel" class="btn bg-emerald-600 hover:bg-emerald-500 text-white">Pay R999 →</a>
+    </div>
+    <div class="plan">
+      <div class="text-xs font-bold text-amber-400 uppercase">Enterprise</div>
+      <div class="text-3xl font-bold mt-2">R4,999<span class="text-sm text-gray-400">/mo</span></div>
+      <ul class="text-sm text-gray-400 mt-4 space-y-1"><li>✓ All Pro features</li><li>✓ Full municipal dashboard access</li><li>✓ Dedicated account manager</li></ul>
+      <a href="https://wa.me/27794658481?text=I%20want%20the%20Enterprise%20plan" class="btn bg-amber-600 hover:bg-amber-500 text-white">Contact Sales →</a>
+    </div>
+  </div>
+  <div class="plan mt-10">
+    <h2 class="text-xl font-bold">Bank Transfer (EFT)</h2>
+    <p class="text-sm text-gray-400 mt-2">Email proof of payment to <a href="mailto:getfriendhumbulani30@gmail.com" class="text-green-400">getfriendhumbulani30@gmail.com</a></p>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4 text-sm">
+      <div><span class="text-gray-500 block text-xs">Bank</span>Capitec</div>
+      <div><span class="text-gray-500 block text-xs">Account Name</span>Humbu Wandeme</div>
+      <div><span class="text-gray-500 block text-xs">Account No</span>1234567890</div>
+      <div><span class="text-gray-500 block text-xs">Reference</span>NEXUS-YOURNAME</div>
+    </div>
+  </div>
+  <div id="statusMsg" class="mt-8 text-center text-lg font-bold hidden"></div>
+</div>
+<script>
+  const p = new URLSearchParams(window.location.search).get('status');
+  if (p === 'success') { const el = document.getElementById('statusMsg'); el.textContent = '✅ Payment received! Check your WhatsApp for activation.'; el.className = 'mt-8 text-center text-lg font-bold text-green-400'; }
+  else if (p === 'cancel') { const el = document.getElementById('statusMsg'); el.textContent = '⚠️ Payment cancelled.'; el.className = 'mt-8 text-center text-lg font-bold text-amber-400'; }
+</script>
+</body>
+</html>
