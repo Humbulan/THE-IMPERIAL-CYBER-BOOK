@@ -1,10 +1,62 @@
 {
-  "real_revenue": "0",
-  "last_scrape": "Unknown",
+  "real_revenue": "150000",
+  "last_scrape": "2026-12-13 00:15:47",
   "wealth": {
     "portfolio_value": "0",
     "true_valuation": "0"
   },
-  "risks": [],
-  "tenders": []
+  "risks": [
+    {
+      "project_name": "Thohoyandou Road Rehabilitation",
+      "risk_level": "high",
+      "status": "delayed"
+    },
+    {
+      "project_name": "Thohoyandou CBD Stormwater Drainage",
+      "risk_level": "critical",
+      "status": "delayed"
+    },
+    {
+      "project_name": "Thulamela Smart Meter Installation",
+      "risk_level": "high",
+      "status": "delayed"
+    },
+    {
+      "project_name": "Water Reticulation – Dzanani",
+      "risk_level": "critical",
+      "status": "cancelled"
+    },
+    {
+      "project_name": "Test Project Pipeline",
+      "risk_level": "high",
+      "status": "delayed"
+    }
+  ],
+  "tenders": [
+    {
+      "tender_number": "THUL-EXTENSION-OF-VALIDITTY-PERIOD-FOR-BID-NO-25-2-20261216",
+      "title": "EXTENSION OF VALIDITTY PERIOD FOR BID NO. 25 & 26 2025 2026",
+      "closing_date": "2026-12-16"
+    },
+    {
+      "tender_number": "THUL-EXTENSION-OF-VALIDITY-PERIOD-FOR-BID-NO-29-20-20261228",
+      "title": "EXTENSION OF VALIDITY PERIOD FOR BID NO. 29 2025 2026 & BID NO. 17 2025 2026A",
+      "closing_date": "2026-12-28"
+    },
+    {
+      "tender_number": "THUL-ERRATUM-NO-1-DESIGN-AND-CONSTRUCTION-OF-BUY-B-20270104",
+      "title": "ERRATUM NO.1 DESIGN AND CONSTRUCTION OF BUY - BACK CENTRE TURNKEY PROJECT (THOHOYANDOU LANDFILL SITE)",
+      "closing_date": "2027-01-04"
+    },
+    {
+      "tender_number": "THUL-EXTENSION-OF-VALIDITY-PERIOD-FOR-BID-NO-29-20-20270104",
+      "title": "EXTENSION OF VALIDITY PERIOD FOR BID NO. 29 2025 2026 , BID NO 06 2026 202 AND BID NO 08 2026 2027",
+      "closing_date": "2027-01-04"
+    },
+    {
+      "tender_number": "THUL-EXTENSION-OF-VALIDITY-PERIOD-FOR-BID-NO-27-20-20270122",
+      "title": "EXTENSION OF VALIDITY PERIOD FOR BID NO. 27 2025 2026 & BID NO. 15 2026 2027",
+      "closing_date": "2027-01-22"
+    }
+  ]
 }
