@@ -2,7 +2,7 @@
 import os, subprocess
 from datetime import datetime
 
-MY_PHONE = "27769137954"
+MY_PHONE = "27735629585"
 SOCK = os.path.expanduser('~/mysql_run/mysql.sock')
 os.environ['MYSQL_PWD'] = 'RootStrongPass123!'
 
