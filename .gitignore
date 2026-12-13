@@ -1,2 +1,3 @@
 update_dashboard.sh
 *.log
+fleet_api.py

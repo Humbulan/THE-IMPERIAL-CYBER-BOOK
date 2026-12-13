@@ -457,6 +457,11 @@ def dispatch_alerts(req: AlertDispatchRequest, threshold_minutes: int = 60):
     }
 `;
 
+    fetch('http://127.0.0.1:8126/api/fleet?threshold_minutes=60')
+  .then(r => r.json())
+  .then(data => { if(data.vehicles) INITIAL_VEHICLES = data.vehicles; })
+  .catch(e => console.log('API not running, using simulator'));
+
     let state = {
       vehicles: structuredClone(INITIAL_VEHICLES),
       logs: structuredClone(INITIAL_LOGS),
