@@ -52,5 +52,5 @@ def yoco_webhook():
     return 'IGNORED', 200
 
 if __name__ == '__main__':
-    print("💳 Yoco Server running on http://127.0.0.1:8091")
-    app.run(host='127.0.0.1', port=8091)
+    print("💳 Yoco Server running on http://127.0.0.1:8125")
+    app.run(host='127.0.0.1', port=8125)
