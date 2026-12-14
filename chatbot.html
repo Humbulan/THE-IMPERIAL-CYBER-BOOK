@@ -317,23 +317,39 @@
       recognition.onend = () => btn.classList.remove("animate-pulse", "bg-rose-500", "text-white", "border-rose-500");
     });
 
-    async function checkHealth() {
+    async function checkHealth(attempt) {
+      attempt = attempt || 1;
       const dot = document.getElementById("api-status-dot");
       const txt = document.getElementById("api-status-text");
+      const pill = document.getElementById("api-status");
+      pill.title = "attempt " + attempt + " / 3";
       try {
-        const r = await fetch(HEALTH_URL, { signal: AbortSignal.timeout(3000) });
-        if (r.ok) {
-          const d = await r.json();
-          apiOnline = !!d.gemini_key;
-          dot.className = "h-1.5 w-1.5 rounded-full bg-emerald-500";
-          txt.textContent = apiOnline ? "Live (" + d.model + ")" : "No key";
-        } else throw new Error("bad");
+        const ctrl = new AbortController();
+        const to = setTimeout(function(){ ctrl.abort(); }, 10000);
+        const r = await fetch(HEALTH_URL, { signal: ctrl.signal, credentials: "include", cache: "no-store" });
+        clearTimeout(to);
+        console.log("[health] resp:", r.status, r.type, r.redirected, r.url);
+        if (r.redirected) throw new Error("redirected to " + r.url);
+        const ct = r.headers.get("content-type") || "";
+        if (!ct.includes("json")) throw new Error("non-JSON: " + ct);
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const d = await r.json();
+        apiOnline = !!d.gemini_key;
+        dot.className = "h-1.5 w-1.5 rounded-full bg-emerald-500";
+        txt.textContent = apiOnline ? "Live (" + d.model + ")" : "No key";
+        pill.title = "healthy";
       } catch (e) {
         apiOnline = false;
         dot.className = "h-1.5 w-1.5 rounded-full bg-amber-500";
-        txt.textContent = "Offline";
+        txt.textContent = "Offline (try " + attempt + ")";
+        pill.title = "error: " + e.message;
+        console.error("[health] attempt " + attempt + "/3 failed:", e.message);
+        if (attempt < 3) {
+          setTimeout(function(){ checkHealth(attempt + 1); }, 2000 * attempt);
+          return;
+        }
       }
-      document.getElementById("session-info").textContent = "session: " + getSessionId().slice(0, 18) + "…";
+      document.getElementById("session-info").textContent = "session: " + getSessionId().slice(0, 18) + "...";
       if (mode === "llm") setMode("llm");
     }
 
