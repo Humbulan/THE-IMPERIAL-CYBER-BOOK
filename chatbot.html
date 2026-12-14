@@ -5,15 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI Chatbot Lab — Live Gemini</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
-    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    body { font-family: 'Inter', system-ui, sans-serif; }
     code, pre { font-family: 'JetBrains Mono', ui-monospace, monospace; }
     .chat-scroll::-webkit-scrollbar { width: 6px; }
     .chat-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
-    .blink::after { content: '▋'; animation: bk 1s infinite; }
+    .blink::after { content: '\25CB'; animation: bk 1s infinite; }
     @keyframes bk { 50% { opacity: 0; } }
   </style>
 </head>
@@ -49,7 +47,7 @@
           </div>
         </div>
         <div id="system-prompt-box" class="hidden">
-          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">System Instruction (RAG context injected server-side)</label>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">System Instruction</label>
           <input id="system-prompt-input" type="text" value="You are a helpful Imperial Nexus assistant."
             class="w-full text-xs sm:text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
@@ -67,7 +65,7 @@
       </div>
 
       <form id="chat-form" class="p-3 bg-white border-t border-slate-200 flex items-center gap-2">
-        <button id="mic-btn" type="button" class="p-2.5 rounded-xl border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 transition-colors" title="Voice input (Web Speech API)">
+        <button id="mic-btn" type="button" class="p-2.5 rounded-xl border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 transition-colors" title="Voice input">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-14 0M12 18v3M8 22h8M12 1v10"/></svg>
         </button>
         <input id="user-input" type="text" placeholder="Type a message or use the mic…" autocomplete="off"
@@ -88,113 +86,47 @@
         <pre id="code-display" class="whitespace-pre-wrap text-slate-200"></pre>
       </div>
       <div id="panel-payload" class="hidden flex-1 p-4 overflow-y-auto chat-scroll text-xs leading-relaxed space-y-3">
-        <p class="text-slate-400">Real-time view of the payload sent to Gemini — includes system instruction (with RAG context), conversation history, session ID, and tools used.</p>
+        <p class="text-slate-400">Payload sent to Gemini — system instruction (with RAG context), conversation history, session ID, tools used.</p>
         <pre id="payload-display" class="whitespace-pre-wrap text-emerald-300 bg-slate-950 p-3 rounded-xl border border-slate-800"></pre>
       </div>
     </section>
   </main>
 
   <script>
-    const ORIGIN = window.location.origin.includes("humbuskim") ? window.location.origin : "https://chatbot.humbuskim.dpdns.org";
-    const API_URL = ORIGIN.includes("humbuskim.dpdns.org") ? "/api/chat" : "http://127.0.0.1:8001/api/chat";
-    const HEALTH_URL = ORIGIN.includes("humbuskim.dpdns.org") ? "/api/health" : "http://127.0.0.1:8001/api/health";
-    const SESSION_URL_BASE = ORIGIN.includes("humbuskim.dpdns.org") ? "/api/sessions" : "http://127.0.0.1:8001/api/sessions";
+    const ORIGIN = window.location.origin;
+    const API_URL = ORIGIN.includes("humbuskim") ? "/api/chat" : "https://chatbot.humbuskim.dpdns.org/api/chat";
+    const HEALTH_URL = ORIGIN.includes("humbuskim") ? "/api/health" : "https://chatbot.humbuskim.dpdns.org/api/health";
+    const SESSION_URL_BASE = ORIGIN.includes("humbuskim") ? "/api/sessions" : "https://chatbot.humbuskim.dpdns.org/api/sessions";
 
-    let apiOnline = false;
-    let mode = "rule";
-    let activeTab = "code";
-    let messages = [];
-    let toolsUsedLastTurn = [];
+    let apiOnline = false, mode = "rule", activeTab = "code";
+    let messages = [], toolsUsedLastTurn = [];
 
     const RULES = [
-      { keywords: ["hi", "hello", "hey"], reply: "Hello! Welcome to Bean & Byte Coffee. Ask me about our hours or latte prices." },
-      { keywords: ["hour", "open", "close", "time"], reply: "We are open Monday to Saturday from 7:00 AM to 5:00 PM." },
-      { keywords: ["price", "cost", "latte", "coffee", "menu"], reply: "A classic latte is R42, and an espresso is R30." }
+      { keywords: ["hi","hello","hey"], reply: "Hello! Welcome to Bean & Byte Coffee. Ask about hours or latte prices." },
+      { keywords: ["hour","open","close","time"], reply: "We are open Monday to Saturday from 7:00 AM to 5:00 PM." },
+      { keywords: ["price","cost","latte","coffee","menu"], reply: "A classic latte is R42, and an espresso is R30." }
     ];
 
     function getRuleBasedReply(text) {
       const c = text.toLowerCase();
       for (const rule of RULES) {
         const kw = rule.keywords.find(k => c.includes(k));
-        if (kw) return { text: rule.reply, meta: `Matched keyword: "${kw}"` };
+        if (kw) return { text: rule.reply, meta: 'Matched keyword: "' + kw + '"' };
       }
       return { text: "Sorry, I only understand greetings, hours, or coffee prices in rule mode.", meta: "No keyword matched" };
     }
 
-    const CODE_SNIPPET = `// ---------------------------------------------------------
-// PART A: RULE-BASED (no AI, keyword matching)
-// ---------------------------------------------------------
-const RULES = [
-  { keywords: ["hi","hello"], reply: "Hello!" },
-  { keywords: ["hour","open"], reply: "Open Mon-Sat 7-5." }
-];
-
-function getRuleBasedReply(text) {
-  const c = text.toLowerCase();
-  for (const r of RULES) {
-    if (r.keywords.some(k => c.includes(k))) return r.reply;
-  }
-  return "Sorry, no rule matched.";
-}
-
-// ---------------------------------------------------------
-// PART B: LANGUAGE MODEL (streaming + tools + RAG)
-// ---------------------------------------------------------
-// The browser talks ONLY to your backend. The backend
-// (chatbot_api on :8001) holds the Gemini key and:
-//   1) RAG: injects live DB counts into system instruction
-//   2) Tools: calls MariaDB on demand (tenders, risks, payments)
-//   3) Streams: SSE frames the browser renders token-by-token
-//   4) Sessions: persists every turn in chatbot_messages
-
-async function streamChat(messages, systemInstruction, sessionId) {
-  const res = await fetch("/api/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages, systemInstruction, session_id: sessionId })
-  });
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = "", text = "";
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let idx;
-    while ((idx = buf.indexOf("\\n\\n")) !== -1) {
-      const frame = buf.slice(0, idx); buf = buf.slice(idx + 2);
-      let event = "message", data = "";
-      for (const line of frame.split("\\n")) {
-        if (line.startsWith("event: ")) event = line.slice(7);
-        else if (line.startsWith("data: ")) data += line.slice(6);
-      }
-      if (!data) continue;
-      const obj = JSON.parse(data);
-      if (event === "token") text += obj.text;
-    }
-  }
-  return text;
-}`;
+    const CODE_SNIPPET = '// PART A: RULE-BASED (no AI, keyword matching)\\nconst RULES = [\\n  { keywords: ["hi","hello"], reply: "Hello!" },\\n  { keywords: ["hour","open"], reply: "Open Mon-Sat 7-5." }\\n];\\n\\nfunction getRuleBasedReply(text) {\\n  const c = text.toLowerCase();\\n  for (const r of RULES) {\\n    if (r.keywords.some(k => c.includes(k))) return r.reply;\\n  }\\n  return "Sorry, no rule matched.";\\n}\\n\\n// PART B: STREAMING + RAG + TOOLS + SESSIONS\\n// Backend on :8001 holds the Gemini key and does:\\n//   1) RAG: injects live DB counts into system instruction\\n//   2) Tools: calls MariaDB (tenders, risks, payments, revenue, fleet)\\n//   3) Streaming: SSE frames (event: token) render word-by-word\\n//   4) Sessions: every turn saved in chatbot_messages table';
 
     function getSessionId() {
       let id = localStorage.getItem("chatbot_session_id");
-      if (!id) {
-        id = "sess_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
-        localStorage.setItem("chatbot_session_id", id);
-      }
+      if (!id) { id = "sess_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8); localStorage.setItem("chatbot_session_id", id); }
       return id;
-    }
-
-    function estimateTokens(text) { return Math.max(1, Math.ceil((text || "").length / 4)); }
-    function totalTokens() {
-      const s = mode === "llm" ? document.getElementById("system-prompt-input").value : "";
-      return estimateTokens(s) + estimateTokens(messages.map(m => m.content).join(" "));
     }
 
     const chatEl = document.getElementById("chat-messages");
     const codeEl = document.getElementById("code-display");
     const payloadEl = document.getElementById("payload-display");
-    const tokenEl = document.getElementById("token-counter") || document.createElement("span");
     const badgeEl = document.getElementById("mode-badge");
     const sysBox = document.getElementById("system-prompt-box");
     const sysInput = document.getElementById("system-prompt-input");
@@ -204,7 +136,7 @@ async function streamChat(messages, systemInstruction, sessionId) {
       messages.forEach(msg => {
         const isUser = msg.role === "user";
         const w = document.createElement("div");
-        w.className = `flex flex-col ${isUser ? "items-end" : "items-start"}`;
+        w.className = "flex flex-col " + (isUser ? "items-end" : "items-start");
         const b = document.createElement("div");
         b.className = isUser
           ? "max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2.5 bg-indigo-600 text-white text-sm shadow-sm whitespace-pre-wrap"
@@ -225,12 +157,9 @@ async function streamChat(messages, systemInstruction, sessionId) {
     function renderInspector() {
       codeEl.textContent = CODE_SNIPPET;
       payloadEl.textContent = JSON.stringify({
-        mode,
-        endpoint: mode === "llm" ? API_URL : "(rule-based, no API call)",
-        api_online: apiOnline,
-        session_id: getSessionId(),
+        mode, endpoint: mode === "llm" ? API_URL : "(rule-based)",
+        api_online: apiOnline, session_id: getSessionId(),
         system_instruction: mode === "llm" ? sysInput.value : "(unused)",
-        estimated_tokens: totalTokens(),
         messages: messages.map(m => ({ role: m.role, content: m.content })),
         last_tools_used: toolsUsedLastTurn
       }, null, 2);
@@ -255,8 +184,7 @@ async function streamChat(messages, systemInstruction, sessionId) {
           : "inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200";
         sysBox.classList.remove("hidden");
       }
-      renderChat();
-      renderInspector();
+      renderChat(); renderInspector();
     }
 
     function setTab(t) {
@@ -279,28 +207,21 @@ async function streamChat(messages, systemInstruction, sessionId) {
     async function handleSend(text) {
       const trimmed = (text || "").trim();
       if (!trimmed) return;
-
       messages.push({ role: "user", content: trimmed });
       renderChat();
-
       if (mode === "rule") {
         const r = getRuleBasedReply(trimmed);
         messages.push({ role: "assistant", content: r.text, meta: r.meta });
-        renderChat(); renderInspector();
-        return;
+        renderChat(); renderInspector(); return;
       }
-
       if (!apiOnline) {
-        messages.push({ role: "assistant", content: "Backend is offline. Switch to Rule-Based or check the service.", meta: "🟡 Offline" });
-        renderChat(); renderInspector();
-        return;
+        messages.push({ role: "assistant", content: "Backend offline. Switch to Rule-Based.", meta: "Offline" });
+        renderChat(); return;
       }
 
-      // Streaming
-      const assistantMsg = { role: "assistant", content: "", meta: "🔴 Streaming…", streaming: true };
+      const assistantMsg = { role: "assistant", content: "", meta: "Streaming…", streaming: true };
       messages.push(assistantMsg);
       renderChat();
-
       const historyForApi = messages.slice(0, -1).map(m => ({ role: m.role, content: m.content }));
       const sessionId = getSessionId();
       toolsUsedLastTurn = [];
@@ -309,66 +230,41 @@ async function streamChat(messages, systemInstruction, sessionId) {
         const resp = await fetch(API_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            messages: historyForApi,
-            systemInstruction: sysInput.value,
-            session_id: sessionId
-          })
+          body: JSON.stringify({ messages: historyForApi, systemInstruction: sysInput.value, session_id: sessionId })
         });
         if (!resp.ok) throw new Error("HTTP " + resp.status);
-
         const reader = resp.body.getReader();
         const dec = new TextDecoder();
         let buf = "";
-
         while (true) {
           const { value, done } = await reader.read();
           if (done) break;
           buf += dec.decode(value, { stream: true });
-
           let idx;
-          while ((idx = buf.indexOf("\n\n")) !== -1) {
+          while ((idx = buf.indexOf("\\n\\n")) !== -1) {
             const frame = buf.slice(0, idx); buf = buf.slice(idx + 2);
             let event = "message", dataStr = "";
-            for (const line of frame.split("\n")) {
+            for (const line of frame.split("\\n")) {
               if (line.startsWith("event: ")) event = line.slice(7);
               else if (line.startsWith("data: ")) dataStr += line.slice(6);
             }
             if (!dataStr) continue;
             let data; try { data = JSON.parse(dataStr); } catch { continue; }
-
-            if (event === "token") {
-              assistantMsg.content += data.text;
-              renderChat();
-            } else if (event === "tool_start") {
-              toolsUsedLastTurn.push(data.name);
-              assistantMsg.meta = `🔧 Calling ${data.name}…`;
-              renderChat();
-            } else if (event === "tool_result") {
-              assistantMsg.meta = `🔧 ${data.name} returned data`;
-              renderChat();
-            } else if (event === "tool_error") {
-              assistantMsg.meta = `🔧 ${data.name} failed: ${data.error}`;
-              renderChat();
-            } else if (event === "done") {
+            if (event === "token") { assistantMsg.content += data.text; renderChat(); }
+            else if (event === "tool_start") { toolsUsedLastTurn.push(data.name); assistantMsg.meta = "Calling " + data.name + "…"; renderChat(); }
+            else if (event === "tool_result") { assistantMsg.meta = data.name + " returned data"; renderChat(); }
+            else if (event === "tool_error") { assistantMsg.meta = data.name + " failed: " + data.error; renderChat(); }
+            else if (event === "done") {
               assistantMsg.streaming = false;
-              assistantMsg.meta = toolsUsedLastTurn.length
-                ? `🟢 Live Gemini • Tools: ${toolsUsedLastTurn.join(", ")}`
-                : "🟢 Live Gemini reply";
+              assistantMsg.meta = toolsUsedLastTurn.length ? "Live Gemini + Tools: " + toolsUsedLastTurn.join(", ") : "Live Gemini reply";
               renderChat(); renderInspector();
             } else if (event === "error") {
-              assistantMsg.streaming = false;
-              assistantMsg.content = "Error: " + data.error;
-              assistantMsg.meta = "🟡 Error";
-              renderChat();
+              assistantMsg.streaming = false; assistantMsg.content = "Error: " + data.error; assistantMsg.meta = "Error"; renderChat();
             }
           }
         }
       } catch (e) {
-        assistantMsg.streaming = false;
-        assistantMsg.content = "Error: " + e.message;
-        assistantMsg.meta = "🟡 Failed";
-        renderChat();
+        assistantMsg.streaming = false; assistantMsg.content = "Error: " + e.message; assistantMsg.meta = "Failed"; renderChat();
       }
     }
 
@@ -376,26 +272,18 @@ async function streamChat(messages, systemInstruction, sessionId) {
     document.getElementById("mode-llm-btn").addEventListener("click", () => setMode("llm"));
     document.getElementById("tab-code-btn").addEventListener("click", () => setTab("code"));
     document.getElementById("tab-payload-btn").addEventListener("click", () => setTab("payload"));
-
     document.getElementById("chat-form").addEventListener("submit", e => {
       e.preventDefault();
-      const i = document.getElementById("user-input");
-      const v = i.value; i.value = "";
+      const i = document.getElementById("user-input"); const v = i.value; i.value = "";
       handleSend(v);
     });
-
-    document.querySelectorAll(".quick-prompt").forEach(b => {
-      b.addEventListener("click", () => handleSend(b.getAttribute("data-prompt")));
-    });
-
+    document.querySelectorAll(".quick-prompt").forEach(b => b.addEventListener("click", () => handleSend(b.getAttribute("data-prompt"))));
     document.getElementById("reset-chat-btn").addEventListener("click", () => {
       localStorage.removeItem("chatbot_session_id");
       messages = [{ role: "assistant", content: "New session started.", meta: "New session" }];
       renderChat(); renderInspector();
     });
-
     sysInput.addEventListener("input", () => { renderChat(); renderInspector(); });
-
     document.getElementById("copy-code-btn").addEventListener("click", () => {
       const text = activeTab === "code" ? codeEl.textContent : payloadEl.textContent;
       const btn = document.getElementById("copy-code-btn");
@@ -404,25 +292,20 @@ async function streamChat(messages, systemInstruction, sessionId) {
       else fallbackCopy(text, done);
     });
     function fallbackCopy(t, cb) {
-      const ta = document.createElement("textarea");
-      ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
+      const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
       document.body.appendChild(ta); ta.select();
       try { document.execCommand("copy"); } catch {}
       document.body.removeChild(ta); cb();
     }
 
-    // Voice input
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     if (SR) {
       recognition = new SR();
-      recognition.continuous = false;
-      recognition.interimResults = false;
-      recognition.lang = "en-ZA";
+      recognition.continuous = false; recognition.interimResults = false; recognition.lang = "en-ZA";
       recognition.onresult = (e) => {
         const t = e.results[0][0].transcript;
-        const inp = document.getElementById("user-input");
-        inp.value = t; inp.focus();
+        const inp = document.getElementById("user-input"); inp.value = t; inp.focus();
       };
       recognition.onerror = (e) => console.warn("Voice:", e.error);
     }
@@ -443,7 +326,7 @@ async function streamChat(messages, systemInstruction, sessionId) {
           const d = await r.json();
           apiOnline = !!d.gemini_key;
           dot.className = "h-1.5 w-1.5 rounded-full bg-emerald-500";
-          txt.textContent = apiOnline ? `Live (${d.model})` : "No key";
+          txt.textContent = apiOnline ? "Live (" + d.model + ")" : "No key";
         } else throw new Error("bad");
       } catch (e) {
         apiOnline = false;
@@ -455,16 +338,14 @@ async function streamChat(messages, systemInstruction, sessionId) {
     }
 
     async function loadSession() {
-      if (!apiOnline) { messages = [{ role: "assistant", content: "Ready. Try asking about tenders, risks, payments, or fleet.", meta: "Fresh session" }]; renderChat(); return; }
+      if (!apiOnline) { messages = [{ role: "assistant", content: "Ready. Ask about tenders, risks, payments, or fleet.", meta: "Fresh session" }]; renderChat(); return; }
       try {
-        const r = await fetch(`${SESSION_URL_BASE}/${getSessionId()}`);
+        const r = await fetch(SESSION_URL_BASE + "/" + getSessionId());
         if (r.ok) {
           const d = await r.json();
-          if (d.messages?.length > 0) {
-            messages = d.messages.map(m => ({ role: m.role, content: m.content, meta: "↻ Restored" }));
-            renderChat();
-            renderInspector();
-            return;
+          if (d.messages && d.messages.length > 0) {
+            messages = d.messages.map(m => ({ role: m.role, content: m.content, meta: "Restored" }));
+            renderChat(); renderInspector(); return;
           }
         }
       } catch {}
@@ -472,11 +353,7 @@ async function streamChat(messages, systemInstruction, sessionId) {
       renderChat();
     }
 
-    async function boot() {
-      renderInspector();
-      await checkHealth();
-      await loadSession();
-    }
+    async function boot() { renderInspector(); await checkHealth(); await loadSession(); }
     boot();
   </script>
 </body>
