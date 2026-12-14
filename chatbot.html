@@ -32,8 +32,6 @@
     </div>
   </header>
 
-  <div id="debugPanel" style="display:none; background:#fef3c7; border-bottom:1px solid #f59e0b; padding:8px 16px; font-family:monospace; font-size:11px; color:#78350f;">
-    <div><strong>DEBUG:</strong> <span id="debugText">—</span></div>
     <button onclick="document.getElementById('debugPanel').style.display='none'" style="margin-top:4px; padding:2px 8px; border:1px solid #78350f; background:#fff; border-radius:4px; font-size:10px; cursor:pointer;">Hide</button>
   </div>
 
@@ -105,11 +103,7 @@
     const SESSION_URL_BASE = ORIGIN.includes("humbuskim") ? "/api/sessions" : "https://chatbot.humbuskim.dpdns.org/api/sessions";
 
     
-function debugLog(msg) {
-  const p = document.getElementById("debugPanel");
-  const t = document.getElementById("debugText");
-  if (p && t) { p.style.display = "block"; t.textContent = msg; }
-}
+
 
 let apiOnline = false, mode = "rule", activeTab = "code";
     let messages = [], toolsUsedLastTurn = [];
@@ -229,7 +223,6 @@ let apiOnline = false, mode = "rule", activeTab = "code";
       }
       if (!apiOnline) {
         messages.push({ role: "assistant", content: "Backend offline. Switch to Rule-Based.", meta: "Offline" });
-        debugLog("apiOnline=false at handleSend — check health pill tooltip for error");
         renderChat(); return;
       }
 
@@ -355,14 +348,12 @@ let apiOnline = false, mode = "rule", activeTab = "code";
         dot.className = "h-1.5 w-1.5 rounded-full bg-emerald-500";
         txt.textContent = apiOnline ? "Live (" + d.model + ")" : "No key";
         pill.title = "healthy";
-        debugLog("health OK: " + JSON.stringify(d));
       } catch (e) {
         apiOnline = false;
         dot.className = "h-1.5 w-1.5 rounded-full bg-amber-500";
         txt.textContent = "Offline (try " + attempt + ")";
         pill.title = "error: " + e.message;
         console.error("[health] attempt " + attempt + "/3 failed:", e.message);
-        debugLog("health attempt " + attempt + " failed: " + e.message + " | URL=" + HEALTH_URL);
         if (attempt < 3) {
           setTimeout(function(){ checkHealth(attempt + 1); }, 2000 * attempt);
           return;
