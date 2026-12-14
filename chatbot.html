@@ -243,9 +243,12 @@ let apiOnline = false, mode = "rule", activeTab = "code";
       try {
         const resp = await fetch(API_URL, {
           method: "POST",
+          credentials: "include",
+          cache: "no-store",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ messages: historyForApi, systemInstruction: sysInput.value, session_id: sessionId })
         });
+        if (resp.redirected) throw new Error("CF Access redirected to " + resp.url);
         if (!resp.ok) throw new Error("HTTP " + resp.status);
         const reader = resp.body.getReader();
         const dec = new TextDecoder();
