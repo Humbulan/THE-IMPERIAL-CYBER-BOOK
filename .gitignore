@@ -1,3 +1,19 @@
+# Secrets and local-only scripts — never push
 update_dashboard.sh
-*.log
 fleet_api.py
+pay_webhook.py
+tender_alerts.py
+yoco_server.py
+*.log
+*.bak*
+
+# Portal files live in IMPERIAL-NEXUS-PORTALS repo
+dashboard.html
+dashboard_data.json
+pay.html
+tracker.html
+module01.html
+module02.html
+module03.html
+fleet.html
+chatbot.html
