@@ -89,8 +89,9 @@
   </main>
 
   <script>
-    const API_URL = "http://127.0.0.1:8001/api/chat";
-    const HEALTH_URL = "http://127.0.0.1:8001/api/health";
+    const ORIGIN = window.location.origin;
+    const API_URL = ORIGIN.includes("humbuskim.dpdns.org") ? "/api/chat" : "http://127.0.0.1:8001/api/chat";
+    const HEALTH_URL = ORIGIN.includes("humbuskim.dpdns.org") ? "/api/health" : "http://127.0.0.1:8001/api/health";
     let apiOnline = false;
 
     const RULES = [
