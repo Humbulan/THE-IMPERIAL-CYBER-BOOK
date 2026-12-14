@@ -3,16 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Chatbot Lab — Rule-Based vs. Language Model</title>
+  <title>AI Chatbot Lab — Live Gemini</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
-    code, pre { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+    code, pre { font-family: 'JetBrains Mono', ui-monospace, monospace; }
     .chat-scroll::-webkit-scrollbar { width: 6px; }
     .chat-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .blink::after { content: '▋'; animation: bk 1s infinite; }
+    @keyframes bk { 50% { opacity: 0; } }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
@@ -21,13 +23,13 @@
       <div class="flex items-center gap-2.5">
         <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">AI</div>
         <div>
-          <h1 class="text-base sm:text-lg font-semibold text-slate-900 leading-tight">Chatbot Basics Lab</h1>
-          <p class="text-xs text-slate-500">Compare keyword rules with a language model</p>
+          <h1 class="text-base sm:text-lg font-semibold leading-tight">Chatbot Basics Lab</h1>
+          <p class="text-xs text-slate-500">Streaming • RAG • Tools • Voice • Sessions • <a href="/admin" class="text-indigo-600 hover:underline">Admin →</a></p>
         </div>
       </div>
-      <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200" role="group">
-        <button id="mode-rule-btn" type="button" class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all bg-white text-indigo-700 shadow-sm">1. Rule-Based</button>
-        <button id="mode-llm-btn" type="button" class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900">2. Language Model</button>
+      <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <button id="mode-rule-btn" class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg bg-white text-indigo-700 shadow-sm">1. Rule-Based</button>
+        <button id="mode-llm-btn" class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900">2. Language Model</button>
       </div>
     </div>
   </header>
@@ -36,19 +38,19 @@
     <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden h-[75vh] min-h-[500px]">
       <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 space-y-2">
         <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span id="mode-badge" class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">Rule-Based Mode: Keyword Matching</span>
-          <div class="flex items-center gap-3 text-xs text-slate-500">
+          <span id="mode-badge" class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">Rule-Based Mode</span>
+          <div class="flex items-center gap-3 text-xs text-slate-500 flex-wrap">
             <span id="api-status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200">
               <span id="api-status-dot" class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
               <span id="api-status-text">checking…</span>
             </span>
-            <span id="token-counter">Context: ~0 tokens</span>
-            <button id="reset-chat-btn" type="button" class="text-slate-600 hover:text-rose-600 font-medium transition-colors">Reset Chat</button>
+            <span id="session-info" class="text-[11px] font-mono text-slate-400"></span>
+            <button id="reset-chat-btn" class="text-slate-600 hover:text-rose-600 font-medium">New session</button>
           </div>
         </div>
         <div id="system-prompt-box" class="hidden">
-          <label for="system-prompt-input" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">System Instruction (Guides the Model's Behavior)</label>
-          <input id="system-prompt-input" type="text" value="You are a friendly coffee shop assistant. Keep replies under 2 sentences."
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">System Instruction (RAG context injected server-side)</label>
+          <input id="system-prompt-input" type="text" value="You are a helpful Imperial Nexus assistant."
             class="w-full text-xs sm:text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
       </div>
@@ -57,42 +59,52 @@
 
       <div class="px-4 py-2 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
         <span class="text-[11px] font-medium text-slate-500 mr-1">Try:</span>
-        <button type="button" data-prompt="Hi there!" class="quick-prompt text-xs px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 transition-colors">Hi there!</button>
-        <button type="button" data-prompt="What are your opening hours?" class="quick-prompt text-xs px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 transition-colors">Opening hours?</button>
-        <button type="button" data-prompt="How much is a latte?" class="quick-prompt text-xs px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 transition-colors">Latte price?</button>
-        <button type="button" data-prompt="What is the capital of Mars?" class="quick-prompt text-xs px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 transition-colors">Capital of Mars?</button>
+        <button class="quick-prompt text-xs px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700" data-prompt="What tenders are currently open?">Open tenders?</button>
+        <button class="quick-prompt text-xs px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700" data-prompt="What are the current high-risk municipal projects?">High risks?</button>
+        <button class="quick-prompt text-xs px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700" data-prompt="How much total revenue has been collected?">Total revenue?</button>
+        <button class="quick-prompt text-xs px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700" data-prompt="What is the current fleet status?">Fleet status?</button>
+        <button class="quick-prompt text-xs px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700" data-prompt="Show me the most recent payments.">Recent payments?</button>
       </div>
 
       <form id="chat-form" class="p-3 bg-white border-t border-slate-200 flex items-center gap-2">
-        <input id="user-input" type="text" placeholder="Type a message..." autocomplete="off"
+        <button id="mic-btn" type="button" class="p-2.5 rounded-xl border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 transition-colors" title="Voice input (Web Speech API)">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-14 0M12 18v3M8 22h8M12 1v10"/></svg>
+        </button>
+        <input id="user-input" type="text" placeholder="Type a message or use the mic…" autocomplete="off"
           class="flex-1 text-sm px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors shadow-sm">Send</button>
+        <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm">Send</button>
       </form>
     </section>
 
     <section class="lg:col-span-5 bg-slate-900 text-slate-100 rounded-2xl border border-slate-800 shadow-sm flex flex-col overflow-hidden h-[75vh] min-h-[500px]">
       <div class="px-4 py-2.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2">
         <div class="flex items-center gap-1.5">
-          <button id="tab-code-btn" type="button" class="px-3 py-1 text-xs font-medium rounded-lg bg-slate-800 text-white">Commented Code</button>
-          <button id="tab-payload-btn" type="button" class="px-3 py-1 text-xs font-medium rounded-lg text-slate-400 hover:text-white">Live Context &amp; Payload</button>
+          <button id="tab-code-btn" class="px-3 py-1 text-xs font-medium rounded-lg bg-slate-800 text-white">Code</button>
+          <button id="tab-payload-btn" class="px-3 py-1 text-xs font-medium rounded-lg text-slate-400 hover:text-white">Live Payload</button>
         </div>
-        <button id="copy-code-btn" type="button" class="text-xs px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors">Copy</button>
+        <button id="copy-code-btn" class="text-xs px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300">Copy</button>
       </div>
       <div id="panel-code" class="flex-1 p-4 overflow-y-auto chat-scroll text-xs leading-relaxed">
         <pre id="code-display" class="whitespace-pre-wrap text-slate-200"></pre>
       </div>
       <div id="panel-payload" class="hidden flex-1 p-4 overflow-y-auto chat-scroll text-xs leading-relaxed space-y-3">
-        <p class="text-slate-400">Every time you send a message to a language model, your app sends the <strong class="text-slate-200">system instruction</strong> plus the <strong class="text-slate-200">entire conversation history</strong> (<code class="text-slate-200">messages</code> array) so the model remembers earlier turns:</p>
+        <p class="text-slate-400">Real-time view of the payload sent to Gemini — includes system instruction (with RAG context), conversation history, session ID, and tools used.</p>
         <pre id="payload-display" class="whitespace-pre-wrap text-emerald-300 bg-slate-950 p-3 rounded-xl border border-slate-800"></pre>
       </div>
     </section>
   </main>
 
   <script>
-    const ORIGIN = window.location.origin;
+    const ORIGIN = window.location.origin.includes("humbuskim") ? window.location.origin : "https://chatbot.humbuskim.dpdns.org";
     const API_URL = ORIGIN.includes("humbuskim.dpdns.org") ? "/api/chat" : "http://127.0.0.1:8001/api/chat";
     const HEALTH_URL = ORIGIN.includes("humbuskim.dpdns.org") ? "/api/health" : "http://127.0.0.1:8001/api/health";
+    const SESSION_URL_BASE = ORIGIN.includes("humbuskim.dpdns.org") ? "/api/sessions" : "http://127.0.0.1:8001/api/sessions";
+
     let apiOnline = false;
+    let mode = "rule";
+    let activeTab = "code";
+    let messages = [];
+    let toolsUsedLastTurn = [];
 
     const RULES = [
       { keywords: ["hi", "hello", "hey"], reply: "Hello! Welcome to Bean & Byte Coffee. Ask me about our hours or latte prices." },
@@ -100,244 +112,264 @@
       { keywords: ["price", "cost", "latte", "coffee", "menu"], reply: "A classic latte is R42, and an espresso is R30." }
     ];
 
-    function getRuleBasedReply(userText) {
-      const cleaned = userText.toLowerCase();
+    function getRuleBasedReply(text) {
+      const c = text.toLowerCase();
       for (const rule of RULES) {
-        const matchedKeyword = rule.keywords.find((kw) => cleaned.includes(kw));
-        if (matchedKeyword) {
-          return { text: rule.reply, meta: `Matched keyword: "${matchedKeyword}"` };
-        }
+        const kw = rule.keywords.find(k => c.includes(k));
+        if (kw) return { text: rule.reply, meta: `Matched keyword: "${kw}"` };
       }
-      return { text: "Sorry, I only understand questions about greetings, opening hours, or coffee prices.", meta: "No keyword matched (fallback)" };
+      return { text: "Sorry, I only understand greetings, hours, or coffee prices in rule mode.", meta: "No keyword matched" };
     }
 
-    const LLM_CODE_SNIPPET = `// ---------------------------------------------------------
-// PART A: RULE-BASED VERSION (No AI, just keyword checks)
+    const CODE_SNIPPET = `// ---------------------------------------------------------
+// PART A: RULE-BASED (no AI, keyword matching)
 // ---------------------------------------------------------
 const RULES = [
-  { keywords: ["hi", "hello"], reply: "Hello! Ask about hours or prices." },
-  { keywords: ["hour", "open"],  reply: "Open Mon-Sat, 7 AM - 5 PM." },
-  { keywords: ["price", "latte"], reply: "A classic latte is R42." }
+  { keywords: ["hi","hello"], reply: "Hello!" },
+  { keywords: ["hour","open"], reply: "Open Mon-Sat 7-5." }
 ];
 
-function getRuleBasedReply(userText) {
-  const cleaned = userText.toLowerCase();
-  for (const rule of RULES) {
-    if (rule.keywords.some(kw => cleaned.includes(kw))) {
-      return rule.reply; // Exact canned reply
-    }
+function getRuleBasedReply(text) {
+  const c = text.toLowerCase();
+  for (const r of RULES) {
+    if (r.keywords.some(k => c.includes(k))) return r.reply;
   }
-  return "Sorry, I don't have a rule for that.";
+  return "Sorry, no rule matched.";
 }
 
 // ---------------------------------------------------------
-// PART B: LANGUAGE MODEL VERSION (Same chat UI, real AI)
+// PART B: LANGUAGE MODEL (streaming + tools + RAG)
 // ---------------------------------------------------------
-// Your frontend NEVER talks to Gemini directly. It calls
-// your own backend at http://127.0.0.1:8001/api/chat, which
-// holds the secret API key and forwards to Google.
+// The browser talks ONLY to your backend. The backend
+// (chatbot_api on :8001) holds the Gemini key and:
+//   1) RAG: injects live DB counts into system instruction
+//   2) Tools: calls MariaDB on demand (tenders, risks, payments)
+//   3) Streams: SSE frames the browser renders token-by-token
+//   4) Sessions: persists every turn in chatbot_messages
 
-const systemInstruction = "You are a friendly coffee shop assistant.";
-
-const messages = [
-  { role: "user", content: "What are your hours?" },
-  { role: "assistant", content: "We're open Mon-Sat, 7 AM - 5 PM." },
-  { role: "user", content: "Are you open on Sundays?" }
-];
-
-async function getLanguageModelReply(messages, systemInstruction) {
-  const response = await fetch("http://127.0.0.1:8001/api/chat", {
+async function streamChat(messages, systemInstruction, sessionId) {
+  const res = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages, systemInstruction })
+    body: JSON.stringify({ messages, systemInstruction, session_id: sessionId })
   });
-  const data = await response.json();
-  return data.reply; // Predicted next tokens from Gemini 2.5 Flash
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "", text = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let idx;
+    while ((idx = buf.indexOf("\\n\\n")) !== -1) {
+      const frame = buf.slice(0, idx); buf = buf.slice(idx + 2);
+      let event = "message", data = "";
+      for (const line of frame.split("\\n")) {
+        if (line.startsWith("event: ")) event = line.slice(7);
+        else if (line.startsWith("data: ")) data += line.slice(6);
+      }
+      if (!data) continue;
+      const obj = JSON.parse(data);
+      if (event === "token") text += obj.text;
+    }
+  }
+  return text;
 }`;
 
-    let mode = "rule";
-    let activeTab = "code";
-    let messages = [
-      { role: "assistant", content: "Hi! I'm running in Rule-Based Mode. Try asking about opening hours, latte prices, or something unexpected like the capital of Mars.", meta: "Initial greeting" }
-    ];
-
-    function estimateTokens(text) {
-      return Math.max(1, Math.ceil((text || "").length / 4));
+    function getSessionId() {
+      let id = localStorage.getItem("chatbot_session_id");
+      if (!id) {
+        id = "sess_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+        localStorage.setItem("chatbot_session_id", id);
+      }
+      return id;
     }
 
-    function getTotalContextTokens() {
-      const sysText = mode === "llm" ? document.getElementById("system-prompt-input").value : "";
-      const historyText = messages.map((m) => m.content).join(" ");
-      return estimateTokens(sysText) + estimateTokens(historyText);
+    function estimateTokens(text) { return Math.max(1, Math.ceil((text || "").length / 4)); }
+    function totalTokens() {
+      const s = mode === "llm" ? document.getElementById("system-prompt-input").value : "";
+      return estimateTokens(s) + estimateTokens(messages.map(m => m.content).join(" "));
     }
 
-    function simulateLanguageModelReply(userText, history, systemInstruction) {
-      const q = userText.toLowerCase();
-      const prevUserMsgs = history.filter((m) => m.role === "user").map((m) => m.content.toLowerCase());
-      const mentionedHoursEarlier = prevUserMsgs.some((m) => m.includes("hour") || m.includes("open"));
-
-      if (q.includes("sunday") && mentionedHoursEarlier) {
-        return { text: "No, we're closed on Sundays—our regular hours are Monday to Saturday, 7:00 AM to 5:00 PM.", meta: "Used prior context" };
-      }
-      if (q.includes("hi") || q.includes("hello") || q.includes("hey")) {
-        return { text: "Hey there! Welcome to Bean & Byte. What can I help you with today—hours, menu prices, or a coffee recommendation?", meta: "Followed system instruction" };
-      }
-      if (q.includes("hour") || q.includes("open")) {
-        return { text: "We're open Monday through Saturday from 7:00 AM to 5:00 PM. Need directions or menu prices?", meta: "Simulator" };
-      }
-      if (q.includes("price") || q.includes("latte") || q.includes("coffee")) {
-        return { text: "A classic latte is R42 and an espresso is R30. Both are available hot or iced!", meta: "Simulator" };
-      }
-      if (q.includes("mars")) {
-        return { text: "Mars doesn't have an official capital city—though as a coffee shop assistant, I'd suggest calling it 'Espresso City'!", meta: "Simulator" };
-      }
-      return { text: `Got it! Based on my system instruction, I'm predicting a helpful reply to "${userText}" using your conversation history.`, meta: "Simulator" };
-    }
-
-    async function tryLiveThenFallback(userText) {
-      if (!apiOnline) {
-        const sim = simulateLanguageModelReply(userText, messages, document.getElementById("system-prompt-input").value);
-        sim.meta = "🟡 Simulator (backend offline) • " + sim.meta;
-        return sim;
-      }
-      try {
-        const historyForApi = messages
-          .filter((m) => m.content !== "…")
-          .map((m) => ({ role: m.role, content: m.content }));
-        const resp = await fetch(API_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            messages: historyForApi,
-            systemInstruction: document.getElementById("system-prompt-input").value
-          }),
-          signal: AbortSignal.timeout(20000)
-        });
-        if (resp.ok) {
-          const data = await resp.json();
-          if (data.reply) return { text: data.reply, meta: "🟢 Live Gemini API reply" };
-        }
-        const err = await resp.text().catch(() => "");
-        console.warn("API error:", resp.status, err);
-      } catch (e) {
-        console.warn("API unreachable:", e.message);
-      }
-      const sim = simulateLanguageModelReply(userText, messages, document.getElementById("system-prompt-input").value);
-      sim.meta = "🟡 Simulator (API call failed) • " + sim.meta;
-      return sim;
-    }
-
-    const chatMessagesEl = document.getElementById("chat-messages");
-    const codeDisplayEl = document.getElementById("code-display");
-    const payloadDisplayEl = document.getElementById("payload-display");
-    const tokenCounterEl = document.getElementById("token-counter");
-    const modeBadgeEl = document.getElementById("mode-badge");
-    const systemPromptBox = document.getElementById("system-prompt-box");
-    const systemPromptInput = document.getElementById("system-prompt-input");
+    const chatEl = document.getElementById("chat-messages");
+    const codeEl = document.getElementById("code-display");
+    const payloadEl = document.getElementById("payload-display");
+    const tokenEl = document.getElementById("token-counter") || document.createElement("span");
+    const badgeEl = document.getElementById("mode-badge");
+    const sysBox = document.getElementById("system-prompt-box");
+    const sysInput = document.getElementById("system-prompt-input");
 
     function renderChat() {
-      chatMessagesEl.innerHTML = "";
-      messages.forEach((msg) => {
+      chatEl.innerHTML = "";
+      messages.forEach(msg => {
         const isUser = msg.role === "user";
-        const wrapper = document.createElement("div");
-        wrapper.className = `flex flex-col ${isUser ? "items-end" : "items-start"}`;
-        const bubble = document.createElement("div");
-        bubble.className = isUser
-          ? "max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2.5 bg-indigo-600 text-white text-sm shadow-sm"
-          : "max-w-[85%] rounded-2xl rounded-bl-sm px-4 py-2.5 bg-slate-100 text-slate-800 text-sm border border-slate-200";
-        bubble.textContent = msg.content;
-        wrapper.appendChild(bubble);
+        const w = document.createElement("div");
+        w.className = `flex flex-col ${isUser ? "items-end" : "items-start"}`;
+        const b = document.createElement("div");
+        b.className = isUser
+          ? "max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2.5 bg-indigo-600 text-white text-sm shadow-sm whitespace-pre-wrap"
+          : "max-w-[85%] rounded-2xl rounded-bl-sm px-4 py-2.5 bg-slate-100 text-slate-800 text-sm border border-slate-200 whitespace-pre-wrap" + (msg.streaming ? " blink" : "");
+        b.textContent = msg.content || (msg.streaming ? "" : "…");
+        w.appendChild(b);
         if (msg.meta) {
-          const meta = document.createElement("span");
-          meta.className = "text-[11px] text-slate-400 mt-1 px-1";
-          meta.textContent = msg.meta;
-          wrapper.appendChild(meta);
+          const m = document.createElement("span");
+          m.className = "text-[11px] text-slate-400 mt-1 px-1";
+          m.textContent = msg.meta;
+          w.appendChild(m);
         }
-        chatMessagesEl.appendChild(wrapper);
+        chatEl.appendChild(w);
       });
-      chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
-      tokenCounterEl.textContent = `Context: ~${getTotalContextTokens()} tokens`;
+      chatEl.scrollTop = chatEl.scrollHeight;
     }
 
     function renderInspector() {
-      codeDisplayEl.textContent = LLM_CODE_SNIPPET;
-      const payloadObj = {
-        mode: mode === "rule" ? "rule-based (no API call)" : "language-model",
-        endpoint: mode === "llm" ? API_URL : "(not used)",
+      codeEl.textContent = CODE_SNIPPET;
+      payloadEl.textContent = JSON.stringify({
+        mode,
+        endpoint: mode === "llm" ? API_URL : "(rule-based, no API call)",
         api_online: apiOnline,
-        system_instruction: mode === "llm" ? systemPromptInput.value : "(not used in rule-based mode)",
-        estimated_total_tokens: getTotalContextTokens(),
-        messages: messages.map((m) => ({ role: m.role, content: m.content }))
-      };
-      payloadDisplayEl.textContent = JSON.stringify(payloadObj, null, 2);
+        session_id: getSessionId(),
+        system_instruction: mode === "llm" ? sysInput.value : "(unused)",
+        estimated_tokens: totalTokens(),
+        messages: messages.map(m => ({ role: m.role, content: m.content })),
+        last_tools_used: toolsUsedLastTurn
+      }, null, 2);
     }
 
-    function setMode(nextMode) {
-      mode = nextMode;
-      const ruleBtn = document.getElementById("mode-rule-btn");
-      const llmBtn = document.getElementById("mode-llm-btn");
+    function setMode(next) {
+      mode = next;
+      const r = document.getElementById("mode-rule-btn");
+      const l = document.getElementById("mode-llm-btn");
       if (mode === "rule") {
-        ruleBtn.className = "px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all bg-white text-indigo-700 shadow-sm";
-        llmBtn.className = "px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900";
-        modeBadgeEl.textContent = "Rule-Based Mode: Keyword Matching";
-        modeBadgeEl.className = "inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200";
-        systemPromptBox.classList.add("hidden");
+        r.className = "px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg bg-white text-indigo-700 shadow-sm";
+        l.className = "px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900";
+        badgeEl.textContent = "Rule-Based Mode";
+        badgeEl.className = "inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200";
+        sysBox.classList.add("hidden");
       } else {
-        llmBtn.className = "px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all bg-white text-emerald-700 shadow-sm";
-        ruleBtn.className = "px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900";
-        modeBadgeEl.textContent = apiOnline ? "LLM Mode: Live Gemini API" : "LLM Mode: Simulator (backend offline)";
-        modeBadgeEl.className = apiOnline
+        l.className = "px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg bg-white text-emerald-700 shadow-sm";
+        r.className = "px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900";
+        badgeEl.textContent = apiOnline ? "LLM Mode: Live Gemini" : "LLM Mode: Backend offline";
+        badgeEl.className = apiOnline
           ? "inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"
           : "inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200";
-        systemPromptBox.classList.remove("hidden");
+        sysBox.classList.remove("hidden");
       }
       renderChat();
       renderInspector();
     }
 
-    function setTab(nextTab) {
-      activeTab = nextTab;
-      const codeBtn = document.getElementById("tab-code-btn");
-      const payloadBtn = document.getElementById("tab-payload-btn");
-      const panelCode = document.getElementById("panel-code");
-      const panelPayload = document.getElementById("panel-payload");
-      if (activeTab === "code") {
-        codeBtn.className = "px-3 py-1 text-xs font-medium rounded-lg bg-slate-800 text-white";
-        payloadBtn.className = "px-3 py-1 text-xs font-medium rounded-lg text-slate-400 hover:text-white";
-        panelCode.classList.remove("hidden");
-        panelPayload.classList.add("hidden");
+    function setTab(t) {
+      activeTab = t;
+      const cb = document.getElementById("tab-code-btn");
+      const pb = document.getElementById("tab-payload-btn");
+      const pc = document.getElementById("panel-code");
+      const pp = document.getElementById("panel-payload");
+      if (t === "code") {
+        cb.className = "px-3 py-1 text-xs font-medium rounded-lg bg-slate-800 text-white";
+        pb.className = "px-3 py-1 text-xs font-medium rounded-lg text-slate-400 hover:text-white";
+        pc.classList.remove("hidden"); pp.classList.add("hidden");
       } else {
-        payloadBtn.className = "px-3 py-1 text-xs font-medium rounded-lg bg-slate-800 text-white";
-        codeBtn.className = "px-3 py-1 text-xs font-medium rounded-lg text-slate-400 hover:text-white";
-        panelPayload.classList.remove("hidden");
-        panelCode.classList.add("hidden");
+        pb.className = "px-3 py-1 text-xs font-medium rounded-lg bg-slate-800 text-white";
+        cb.className = "px-3 py-1 text-xs font-medium rounded-lg text-slate-400 hover:text-white";
+        pp.classList.remove("hidden"); pc.classList.add("hidden");
       }
     }
 
     async function handleSend(text) {
-      const trimmed = text.trim();
+      const trimmed = (text || "").trim();
       if (!trimmed) return;
 
       messages.push({ role: "user", content: trimmed });
       renderChat();
 
       if (mode === "rule") {
-        const botReply = getRuleBasedReply(trimmed);
-        messages.push({ role: "assistant", content: botReply.text, meta: botReply.meta });
-        renderChat();
-        renderInspector();
+        const r = getRuleBasedReply(trimmed);
+        messages.push({ role: "assistant", content: r.text, meta: r.meta });
+        renderChat(); renderInspector();
         return;
       }
 
-      const typingMsg = { role: "assistant", content: "…", meta: apiOnline ? "Contacting Gemini API…" : "Simulating…" };
-      messages.push(typingMsg);
+      if (!apiOnline) {
+        messages.push({ role: "assistant", content: "Backend is offline. Switch to Rule-Based or check the service.", meta: "🟡 Offline" });
+        renderChat(); renderInspector();
+        return;
+      }
+
+      // Streaming
+      const assistantMsg = { role: "assistant", content: "", meta: "🔴 Streaming…", streaming: true };
+      messages.push(assistantMsg);
       renderChat();
 
-      const botReply = await tryLiveThenFallback(trimmed);
-      messages.pop();
-      messages.push({ role: "assistant", content: botReply.text, meta: botReply.meta });
-      renderChat();
-      renderInspector();
+      const historyForApi = messages.slice(0, -1).map(m => ({ role: m.role, content: m.content }));
+      const sessionId = getSessionId();
+      toolsUsedLastTurn = [];
+
+      try {
+        const resp = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            messages: historyForApi,
+            systemInstruction: sysInput.value,
+            session_id: sessionId
+          })
+        });
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+
+        const reader = resp.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+
+          let idx;
+          while ((idx = buf.indexOf("\n\n")) !== -1) {
+            const frame = buf.slice(0, idx); buf = buf.slice(idx + 2);
+            let event = "message", dataStr = "";
+            for (const line of frame.split("\n")) {
+              if (line.startsWith("event: ")) event = line.slice(7);
+              else if (line.startsWith("data: ")) dataStr += line.slice(6);
+            }
+            if (!dataStr) continue;
+            let data; try { data = JSON.parse(dataStr); } catch { continue; }
+
+            if (event === "token") {
+              assistantMsg.content += data.text;
+              renderChat();
+            } else if (event === "tool_start") {
+              toolsUsedLastTurn.push(data.name);
+              assistantMsg.meta = `🔧 Calling ${data.name}…`;
+              renderChat();
+            } else if (event === "tool_result") {
+              assistantMsg.meta = `🔧 ${data.name} returned data`;
+              renderChat();
+            } else if (event === "tool_error") {
+              assistantMsg.meta = `🔧 ${data.name} failed: ${data.error}`;
+              renderChat();
+            } else if (event === "done") {
+              assistantMsg.streaming = false;
+              assistantMsg.meta = toolsUsedLastTurn.length
+                ? `🟢 Live Gemini • Tools: ${toolsUsedLastTurn.join(", ")}`
+                : "🟢 Live Gemini reply";
+              renderChat(); renderInspector();
+            } else if (event === "error") {
+              assistantMsg.streaming = false;
+              assistantMsg.content = "Error: " + data.error;
+              assistantMsg.meta = "🟡 Error";
+              renderChat();
+            }
+          }
+        }
+      } catch (e) {
+        assistantMsg.streaming = false;
+        assistantMsg.content = "Error: " + e.message;
+        assistantMsg.meta = "🟡 Failed";
+        renderChat();
+      }
     }
 
     document.getElementById("mode-rule-btn").addEventListener("click", () => setMode("rule"));
@@ -345,53 +377,64 @@ async function getLanguageModelReply(messages, systemInstruction) {
     document.getElementById("tab-code-btn").addEventListener("click", () => setTab("code"));
     document.getElementById("tab-payload-btn").addEventListener("click", () => setTab("payload"));
 
-    document.getElementById("chat-form").addEventListener("submit", (e) => {
+    document.getElementById("chat-form").addEventListener("submit", e => {
       e.preventDefault();
-      const input = document.getElementById("user-input");
-      const val = input.value;
-      input.value = "";
-      handleSend(val);
+      const i = document.getElementById("user-input");
+      const v = i.value; i.value = "";
+      handleSend(v);
     });
 
-    document.querySelectorAll(".quick-prompt").forEach((btn) => {
-      btn.addEventListener("click", () => handleSend(btn.getAttribute("data-prompt")));
+    document.querySelectorAll(".quick-prompt").forEach(b => {
+      b.addEventListener("click", () => handleSend(b.getAttribute("data-prompt")));
     });
 
     document.getElementById("reset-chat-btn").addEventListener("click", () => {
-      messages = [{
-        role: "assistant",
-        content: mode === "rule"
-          ? "Chat reset! Ask me about opening hours or latte prices."
-          : "Chat reset! Try asking a multi-turn question (like 'What are your hours?' followed by 'Are you open on Sundays?').",
-        meta: "Context cleared"
-      }];
-      renderChat();
-      renderInspector();
+      localStorage.removeItem("chatbot_session_id");
+      messages = [{ role: "assistant", content: "New session started.", meta: "New session" }];
+      renderChat(); renderInspector();
     });
 
-    systemPromptInput.addEventListener("input", () => {
-      renderChat();
-      renderInspector();
-    });
+    sysInput.addEventListener("input", () => { renderChat(); renderInspector(); });
 
     document.getElementById("copy-code-btn").addEventListener("click", () => {
-      const textToCopy = activeTab === "code" ? codeDisplayEl.textContent : payloadDisplayEl.textContent;
+      const text = activeTab === "code" ? codeEl.textContent : payloadEl.textContent;
       const btn = document.getElementById("copy-code-btn");
-      const showCopied = () => { btn.textContent = "Copied!"; setTimeout(() => { btn.textContent = "Copy"; }, 1500); };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(textToCopy).then(showCopied).catch(() => { fallbackCopy(textToCopy); showCopied(); });
-      } else { fallbackCopy(textToCopy); showCopied(); }
+      const done = () => { btn.textContent = "Copied!"; setTimeout(() => btn.textContent = "Copy", 1500); };
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      else fallbackCopy(text, done);
     });
-
-    function fallbackCopy(text) {
+    function fallbackCopy(t, cb) {
       const ta = document.createElement("textarea");
-      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
       document.body.appendChild(ta); ta.select();
-      try { document.execCommand("copy"); } catch (e) {}
-      document.body.removeChild(ta);
+      try { document.execCommand("copy"); } catch {}
+      document.body.removeChild(ta); cb();
     }
 
-    async function checkApiHealth() {
+    // Voice input
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    if (SR) {
+      recognition = new SR();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.lang = "en-ZA";
+      recognition.onresult = (e) => {
+        const t = e.results[0][0].transcript;
+        const inp = document.getElementById("user-input");
+        inp.value = t; inp.focus();
+      };
+      recognition.onerror = (e) => console.warn("Voice:", e.error);
+    }
+    document.getElementById("mic-btn").addEventListener("click", () => {
+      if (!recognition) { alert("Voice input not supported in this browser."); return; }
+      const btn = document.getElementById("mic-btn");
+      btn.classList.add("animate-pulse", "bg-rose-500", "text-white", "border-rose-500");
+      recognition.start();
+      recognition.onend = () => btn.classList.remove("animate-pulse", "bg-rose-500", "text-white", "border-rose-500");
+    });
+
+    async function checkHealth() {
       const dot = document.getElementById("api-status-dot");
       const txt = document.getElementById("api-status-text");
       try {
@@ -400,19 +443,41 @@ async function getLanguageModelReply(messages, systemInstruction) {
           const d = await r.json();
           apiOnline = !!d.gemini_key;
           dot.className = "h-1.5 w-1.5 rounded-full bg-emerald-500";
-          txt.textContent = apiOnline ? `Live Gemini (${d.model})` : "Backend up, no API key";
-        } else { throw new Error("bad status"); }
+          txt.textContent = apiOnline ? `Live (${d.model})` : "No key";
+        } else throw new Error("bad");
       } catch (e) {
         apiOnline = false;
         dot.className = "h-1.5 w-1.5 rounded-full bg-amber-500";
-        txt.textContent = "Backend offline → simulator";
+        txt.textContent = "Offline";
       }
+      document.getElementById("session-info").textContent = "session: " + getSessionId().slice(0, 18) + "…";
       if (mode === "llm") setMode("llm");
     }
 
-    renderChat();
-    renderInspector();
-    checkApiHealth();
+    async function loadSession() {
+      if (!apiOnline) { messages = [{ role: "assistant", content: "Ready. Try asking about tenders, risks, payments, or fleet.", meta: "Fresh session" }]; renderChat(); return; }
+      try {
+        const r = await fetch(`${SESSION_URL_BASE}/${getSessionId()}`);
+        if (r.ok) {
+          const d = await r.json();
+          if (d.messages?.length > 0) {
+            messages = d.messages.map(m => ({ role: m.role, content: m.content, meta: "↻ Restored" }));
+            renderChat();
+            renderInspector();
+            return;
+          }
+        }
+      } catch {}
+      messages = [{ role: "assistant", content: "Ready! Ask me about tenders, risks, payments, or fleet.", meta: "Fresh session" }];
+      renderChat();
+    }
+
+    async function boot() {
+      renderInspector();
+      await checkHealth();
+      await loadSession();
+    }
+    boot();
   </script>
 </body>
 </html>
